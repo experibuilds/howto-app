@@ -2,12 +2,12 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getLocales } from "expo-localization";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useColorScheme } from "react-native";
-import { config as fetchConfig, type AppConfig, type Lang } from "./api";
+import { config as fetchConfig, type AppConfig, type AskResponse, type Lang } from "./api";
 import { isRTL, makeT } from "./i18n";
 import { dark, fonts, light, mergePalette, type Palette } from "./theme";
 
 export type Prefs = { lang: Lang; region: "DE" | "PK"; city: string | null };
-export type LastAnswer = { query: string; title: string; score: number } | null;
+export type HistoryItem = { id: string; query: string; at: number; res: AskResponse };
 
 type Ctx = {
   prefs: Prefs;
@@ -17,13 +17,17 @@ type Ctx = {
   t: (k: string) => string;
   rtl: boolean;
   textFont: (weight?: "regular" | "medium" | "semi") => string;
-  last: LastAnswer;
-  setLast: (a: LastAnswer) => void;
+  /** Answers saved on this phone, newest first. Reopening one never calls the engine. */
+  history: HistoryItem[];
+  addHistory: (query: string, res: AskResponse) => string;
+  clearHistory: () => void;
   ready: boolean;
 };
 
 const AppCtx = createContext<Ctx | null>(null);
 const KEY = "howto.prefs.v1";
+const HKEY = "howto.history.v1";
+const HMAX = 100;
 
 function guessPrefs(): Prefs {
   const loc = getLocales()[0];
@@ -37,7 +41,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const scheme = useColorScheme();
   const [prefs, setPrefsState] = useState<Prefs>(guessPrefs);
   const [config, setConfig] = useState<AppConfig | null>(null);
-  const [last, setLastState] = useState<LastAnswer>(null);
+  const [history, setHistory] = useState<HistoryItem[]>([]);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -47,8 +51,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (raw) {
           const saved = JSON.parse(raw);
           if (saved.prefs) setPrefsState((p) => ({ ...p, ...saved.prefs }));
-          if (saved.last) setLastState(saved.last);
         }
+        const h = await AsyncStorage.getItem(HKEY);
+        if (h) setHistory(JSON.parse(h));
       } catch {
         /* first run or storage unavailable: keep defaults */
       }
@@ -60,34 +65,40 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     fetchConfig(prefs.lang).then(setConfig).catch(() => setConfig(null)); // app works with built-in defaults offline
   }, [prefs.lang]);
 
-  const persist = useCallback((p: Prefs, l: LastAnswer) => {
-    AsyncStorage.setItem(KEY, JSON.stringify({ prefs: p, last: l })).catch(() => {});
-  }, []);
-
   const setPrefs = useCallback((p: Partial<Prefs>) => {
     setPrefsState((cur) => {
       const next = { ...cur, ...p };
-      persist(next, last);
+      AsyncStorage.setItem(KEY, JSON.stringify({ prefs: next })).catch(() => {});
       return next;
     });
-  }, [persist, last]);
+  }, []);
 
-  const setLast = useCallback((a: LastAnswer) => {
-    setLastState(a);
-    persist(prefs, a);
-  }, [persist, prefs]);
+  const addHistory = useCallback((query: string, res: AskResponse) => {
+    const id = res.query_id ?? res.request_id ?? String(Date.now());
+    setHistory((cur) => {
+      const next = [{ id, query, at: Date.now(), res }, ...cur.filter((x) => x.id !== id)].slice(0, HMAX);
+      AsyncStorage.setItem(HKEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+    return id;
+  }, []);
+
+  const clearHistory = useCallback(() => {
+    setHistory([]);
+    AsyncStorage.removeItem(HKEY).catch(() => {});
+  }, []);
 
   const value = useMemo<Ctx>(() => {
     const isDark = scheme !== "light";
     const c = mergePalette(isDark ? dark : light, config?.theme?.[isDark ? "dark" : "light"]);
     const urdu = prefs.lang === "ur";
     return {
-      prefs, setPrefs, config, c, last, setLast, ready,
+      prefs, setPrefs, config, c, history, addHistory, clearHistory, ready,
       t: makeT(prefs.lang, config?.ui_texts),
       rtl: isRTL(prefs.lang),
       textFont: (w = "regular") => (urdu ? (w === "regular" ? fonts.urdu : fonts.urduBold) : w === "semi" ? fonts.bodySemi : w === "medium" ? fonts.bodyMedium : fonts.body),
     };
-  }, [scheme, config, prefs, setPrefs, last, setLast, ready]);
+  }, [scheme, config, prefs, setPrefs, history, addHistory, clearHistory, ready]);
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }

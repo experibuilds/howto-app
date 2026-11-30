@@ -3,7 +3,8 @@ import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Body, Chip, Display, Icon, Label, Mark, Mono, Tap } from "@/components/ui";
+import { HistoryRow } from "@/components/history-row";
+import { Body, Chip, Display, Icon, Label, Mark, Tap } from "@/components/ui";
 import { useApp } from "@/lib/app-context";
 import { LANG_LABEL } from "@/lib/i18n";
 import { fonts } from "@/lib/theme";
@@ -19,7 +20,7 @@ const EXAMPLES: Record<string, Record<string, string>> = {
 const FEATURED = ["buy_used", "buy_new", "sell", "rent", "government", "start_business", "hire_service", "legal"];
 
 export default function Home() {
-  const { c, t, prefs, config, last, rtl, textFont } = useApp();
+  const { c, t, prefs, config, history, rtl, textFont } = useApp();
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState("");
   const intents = config?.intents ?? [];
@@ -74,17 +75,18 @@ export default function Home() {
           </Animated.View>
         </View>
 
-        {last && (
-          <Tap onPress={() => go(last.query)} accessibilityRole="button" accessibilityLabel={`${t("home.last")}: ${last.title}`}
-            style={{ flexDirection: rtl ? "row-reverse" : "row", alignItems: "center", gap: 14, padding: 14, borderRadius: 22, backgroundColor: c.surface }}>
-            <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: c.surface2, alignItems: "center", justifyContent: "center" }}>
-              <Mono style={{ fontSize: 13, color: c.accentText }}>{last.score}</Mono>
+        {history.length > 0 && (
+          <View style={{ gap: 10 }}>
+            <View style={{ flexDirection: rtl ? "row-reverse" : "row", justifyContent: "space-between", alignItems: "center" }}>
+              <Label>{t("home.recent")}</Label>
+              {history.length > 3 && (
+                <Tap onPress={() => router.push("/history")} accessibilityRole="button" style={{ height: 32, paddingHorizontal: 8 }}>
+                  <Body weight="semi" style={{ fontSize: 13, color: c.accentText }}>{t("home.seeall")} · {history.length}</Body>
+                </Tap>
+              )}
             </View>
-            <View style={{ flex: 1 }}>
-              <Label>{t("home.last")}</Label>
-              <Body weight="semi" numberOfLines={1}>{last.title}</Body>
-            </View>
-          </Tap>
+            {history.slice(0, 3).map((item) => <HistoryRow key={item.id} item={item} />)}
+          </View>
         )}
       </ScrollView>
     </KeyboardAvoidingView>

@@ -21,8 +21,11 @@ type State =
   | { kind: "error"; message: string; limit: boolean };
 
 export default function Ask() {
-  const { q } = useLocalSearchParams<{ q: string }>();
-  const { c, t, prefs, rtl, setLast, textFont } = useApp();
+  const { q, h } = useLocalSearchParams<{ q?: string; h?: string }>();
+  const { c, t, prefs, rtl, history, addHistory, textFont } = useApp();
+  const saved = h ? history.find((x) => x.id === h) : undefined;
+  const query = saved?.query ?? String(q ?? "");
+  const [fromHistory, setFromHistory] = useState(!!saved);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -38,27 +41,28 @@ export default function Ask() {
     setState({ kind: "loading" });
     setIndex(0);
     setFb("idle");
+    setFromHistory(false);
     try {
-      const res = await ask({ query: String(q ?? ""), clarification: extra, region: prefs.region, city: prefs.city ?? undefined, lang: prefs.lang });
+      const res = await ask({ query, clarification: extra, region: prefs.region, city: prefs.city ?? undefined, lang: prefs.lang });
       if (res.status === "clarify") setState({ kind: "clarify", res });
       else if (res.status === "answer" && res.pick) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         setState({ kind: "answer", res });
-        setLast({ query: String(q), title: res.pick.title, score: res.pick.score });
+        addHistory(query, res);
       } else setState({ kind: "empty", res });
     } catch (e) {
       const limit = e instanceof ApiError && e.status === 429;
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       setState({ kind: "error", message: limit ? t("err.limit") : t("err.generic"), limit });
     }
-  }, [q, prefs, setLast, t]);
+  }, [query, prefs, addHistory, t]);
 
   useEffect(() => {
-    if (!asked.current) {
-      asked.current = true;
-      run();
-    }
-  }, [run]);
+    if (asked.current) return;
+    asked.current = true;
+    if (saved) setState({ kind: "answer", res: saved.res }); // saved answer: shown from the phone, no engine call
+    else run();
+  }, [run, saved]);
 
   const res = state.kind === "answer" ? state.res : null;
   const options = res ? [res.pick!, ...res.alternatives] : [];
@@ -95,8 +99,14 @@ export default function Ask() {
             <Icon name="back" color={c.text} size={22} />
           </Tap>
           <View style={{ flex: 1, height: 48, borderRadius: 24, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, justifyContent: "center", paddingHorizontal: 16 }}>
-            <Body numberOfLines={1} weight="medium">{q}</Body>
+            <Body numberOfLines={1} weight="medium">{query}</Body>
           </View>
+          {fromHistory && (
+            <Tap onPress={() => run()} accessibilityRole="button" accessibilityLabel={t("history.refresh")}
+              style={{ height: 48, paddingHorizontal: 14, borderRadius: 24, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface }}>
+              <Body weight="semi" style={{ fontSize: 13 }}>{t("history.refresh")}</Body>
+            </Tap>
+          )}
         </View>
 
         {state.kind === "loading" && <Animated.View entering={FadeIn} style={{ flex: 1, paddingHorizontal: 4 }}><Searching /></Animated.View>}

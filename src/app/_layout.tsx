@@ -38,6 +38,7 @@ function Shell() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.ground }, animation: "fade_from_bottom" }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="ask" options={{ animation: "fade" }} />
+        <Stack.Screen name="history" />
         <Stack.Screen name="settings" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
       </Stack>
     </>

@@ -3,6 +3,7 @@ import type { Lang } from "./api";
 // Built-in copy; the portal's ui_texts (via /v1/config) override any key at runtime.
 const T: Record<Lang, Record<string, string>> = {
   en: {
+    "home.recent": "Recent", "home.seeall": "See all", "history.title": "Your answers", "history.empty": "Answers you get will be saved here.", "history.clear": "Clear history", "history.refresh": "Refresh",
     "home.title": "What are you doing for the first time?",
     "home.placeholder": "sell my old sofa…",
     "home.last": "Last answer",
@@ -40,6 +41,7 @@ const T: Record<Lang, Record<string, string>> = {
     "settings.delete": "Delete my data", "settings.deleted": "Your data was deleted.", "settings.privacy": "Privacy",
   },
   de: {
+    "home.recent": "Zuletzt", "home.seeall": "Alle", "history.title": "Deine Antworten", "history.empty": "Deine Antworten werden hier gespeichert.", "history.clear": "Verlauf löschen", "history.refresh": "Neu suchen",
     "home.title": "Was machst du zum ersten Mal?",
     "home.placeholder": "altes Sofa verkaufen…",
     "home.last": "Letzte Antwort",
@@ -63,6 +65,7 @@ const T: Record<Lang, Record<string, string>> = {
     "settings.delete": "Meine Daten löschen", "settings.deleted": "Deine Daten wurden gelöscht.", "settings.privacy": "Datenschutz",
   },
   ur: {
+    "home.recent": "حالیہ", "home.seeall": "سب دیکھیں", "history.title": "آپ کے جوابات", "history.empty": "آپ کے جوابات یہاں محفوظ ہوں گے۔", "history.clear": "تاریخ صاف کریں", "history.refresh": "دوبارہ تلاش",
     "home.title": "آپ پہلی بار کیا کر رہے ہیں؟",
     "home.placeholder": "پرانا صوفہ بیچنا ہے…",
     "home.last": "پچھلا جواب",
@@ -86,6 +89,7 @@ const T: Record<Lang, Record<string, string>> = {
     "settings.delete": "میرا ڈیٹا حذف کریں", "settings.deleted": "آپ کا ڈیٹا حذف ہو گیا۔", "settings.privacy": "رازداری",
   },
   roman_ur: {
+    "home.recent": "Haaliya", "home.seeall": "Sab dekhein", "history.title": "Aap ke jawab", "history.empty": "Aap ke jawab yahan save honge.", "history.clear": "History saaf karein", "history.refresh": "Dobara dhoondein",
     "home.title": "Aap pehli baar kya kar rahe hain?",
     "home.placeholder": "purana sofa bechna hai…",
     "home.last": "Pichla jawab",
