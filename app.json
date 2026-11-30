@@ -11,6 +11,9 @@
       "bundleIdentifier": "com.experibuilds.howto",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
+      },
+      "config": {
+        "usesNonExemptEncryption": false
       }
     },
     "android": {
@@ -52,7 +55,16 @@
     "extra": {
       "apiUrl": "https://howto-engine.vercel.app",
       "supabaseUrl": "https://cspxnetjkyndjaonhosb.supabase.co",
-      "supabasePublishableKey": "sb_publishable_9aGiP5yvttiofi-Yi-cwmg_tMWyJhK0"
-    }
+      "supabasePublishableKey": "sb_publishable_9aGiP5yvttiofi-Yi-cwmg_tMWyJhK0",
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "b93c1c41-6710-4e98-abdb-5a006ec488d5"
+      }
+    },
+    "owner": "experibuilds"
   }
 }
