@@ -90,3 +90,25 @@ export function config(lang: Lang) {
 export function deleteMyData() {
   return call<{ ok: boolean; deleted_queries: number }>("/v1/me", { method: "DELETE" }, 15_000);
 }
+
+// ── me: username (#9) + activity (#10) ──
+export type UsernameError = "format" | "looks_like_contact" | "not_allowed" | "taken" | "cooldown" | "locked";
+export type Me = { user_id: string; username: string | null; next_change_at: string | null; is_anonymous: boolean };
+
+export function me() {
+  return call<Me>("/v1/me", {}, 8_000);
+}
+
+export function setUsername(username: string) {
+  return call<{ ok: boolean; username?: string; error?: UsernameError; next_change_at?: string | null }>(
+    "/v1/me/username", { method: "POST", body: JSON.stringify({ username }) }, 10_000);
+}
+
+export function usernameAvailable(name: string) {
+  return call<{ available: boolean; reason: UsernameError | null }>(`/v1/username/available?name=${encodeURIComponent(name)}`, {}, 8_000);
+}
+
+/** No content: only "app opened" / "answer reopened from history", app version and platform. */
+export function ping(kind: "app_open" | "history_open", app_version?: string, platform?: string) {
+  return call<{ ok: boolean }>("/v1/me/ping", { method: "POST", body: JSON.stringify({ kind, app_version, platform }) }, 8_000);
+}

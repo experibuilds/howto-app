@@ -22,7 +22,7 @@ type State =
 
 export default function Ask() {
   const { q, h } = useLocalSearchParams<{ q?: string; h?: string }>();
-  const { c, t, prefs, rtl, history, addHistory, textFont } = useApp();
+  const { c, t, prefs, rtl, history, addHistory, textFont, pingHistoryOpen } = useApp();
   const saved = h ? history.find((x) => x.id === h) : undefined;
   const query = saved?.query ?? String(q ?? "");
   const [fromHistory, setFromHistory] = useState(!!saved);
@@ -60,9 +60,12 @@ export default function Ask() {
   useEffect(() => {
     if (asked.current) return;
     asked.current = true;
-    if (saved) setState({ kind: "answer", res: saved.res }); // saved answer: shown from the phone, no engine call
+    if (saved) {
+      setState({ kind: "answer", res: saved.res }); // saved answer: shown from the phone, no engine call
+      pingHistoryOpen(); // counts a free reopen for the portal; no content, never an AI request
+    }
     else run();
-  }, [run, saved]);
+  }, [run, saved, pingHistoryOpen]);
 
   const res = state.kind === "answer" ? state.res : null;
   const options = res ? [res.pick!, ...res.alternatives] : [];
@@ -125,6 +128,7 @@ export default function Ask() {
         {state.kind === "empty" && (
           <Animated.View entering={FadeInDown} style={{ flex: 1, justifyContent: "center", gap: 12, paddingHorizontal: 8 }}>
             <Display>{t("err.none")}</Display>
+            <Body muted>{t("answer.for")} {t(`country.${state.res.region}`)}{state.res.city ? ` · ${state.res.city}` : ""}</Body>
           </Animated.View>
         )}
 
@@ -145,6 +149,12 @@ export default function Ask() {
 
         {res && (
           <Animated.View entering={FadeInDown.springify().damping(18)} style={{ flex: 1, gap: 12 }}>
+            <View style={{ flexDirection: row, alignItems: "center", gap: 6, paddingHorizontal: 6 }}>
+              <Icon name="pin" color={c.accent} size={14} />
+              <Body muted style={{ fontSize: 13 }}>
+                {t("answer.for")} {t(`country.${res.region}`)}{res.city ? ` · ${res.city}` : ""}
+              </Body>
+            </View>
             <FlatList
               data={rtl ? [...options].reverse() : options}
               inverted={false}

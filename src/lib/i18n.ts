@@ -114,6 +114,56 @@ const T: Record<Lang, Record<string, string>> = {
   },
 };
 
+
+// Phase 1 (2026-12): username + country confirm
+const T_EXTRA: Record<Lang, Record<string, string>> = {
+  en: {
+    "welcome.title": "Pick a username", "welcome.sub": "Only you and the HowTo team see it.",
+    "welcome.where": "You’re in", "welcome.whereHint": "Answers come from this country, whatever language you write in.",
+    "welcome.go": "Continue", "welcome.shuffle": "New suggestion",
+    "u.checking": "Checking…", "u.free": "Available", "u.taken": "Taken. Try another.",
+    "u.format": "3–20 letters, numbers, _ or . Start with a letter.", "u.not_allowed": "That name isn’t allowed.",
+    "u.looks_like_contact": "No emails, phone numbers or links.", "u.cooldown": "You can change it again on {date}.",
+    "u.locked": "This username is locked.", "u.offline": "No connection. Try again.",
+    "settings.profile": "Username", "settings.edit": "Edit", "settings.save": "Save", "settings.cancel": "Cancel",
+    "country.DE": "Germany", "country.PK": "Pakistan", "answer.for": "Results for",
+  },
+  de: {
+    "welcome.title": "Wähle einen Nutzernamen", "welcome.sub": "Nur du und das HowTo-Team sehen ihn.",
+    "welcome.where": "Du bist in", "welcome.whereHint": "Antworten kommen aus diesem Land, egal in welcher Sprache du schreibst.",
+    "welcome.go": "Weiter", "welcome.shuffle": "Neuer Vorschlag",
+    "u.checking": "Prüfe…", "u.free": "Frei", "u.taken": "Schon vergeben. Probier einen anderen.",
+    "u.format": "3–20 Buchstaben, Zahlen, _ oder . – mit einem Buchstaben beginnen.", "u.not_allowed": "Dieser Name ist nicht erlaubt.",
+    "u.looks_like_contact": "Keine E-Mails, Telefonnummern oder Links.", "u.cooldown": "Du kannst ihn am {date} wieder ändern.",
+    "u.locked": "Dieser Nutzername ist gesperrt.", "u.offline": "Keine Verbindung. Versuch es nochmal.",
+    "settings.profile": "Nutzername", "settings.edit": "Ändern", "settings.save": "Speichern", "settings.cancel": "Abbrechen",
+    "country.DE": "Deutschland", "country.PK": "Pakistan", "answer.for": "Ergebnisse für",
+  },
+  ur: {
+    "welcome.title": "یوزر نیم چنیں", "welcome.sub": "اسے صرف آپ اور HowTo ٹیم دیکھ سکتی ہے۔",
+    "welcome.where": "آپ یہاں ہیں", "welcome.whereHint": "جوابات اسی ملک سے آئیں گے، آپ چاہے کسی بھی زبان میں لکھیں۔",
+    "welcome.go": "آگے", "welcome.shuffle": "نئی تجویز",
+    "u.checking": "چیک ہو رہا ہے…", "u.free": "دستیاب", "u.taken": "یہ نام لیا جا چکا ہے۔ کوئی اور آزمائیں۔",
+    "u.format": "3 سے 20 حروف: a–z، 0–9، _ یا . ۔ حرف سے شروع کریں۔", "u.not_allowed": "اس نام کی اجازت نہیں۔",
+    "u.looks_like_contact": "ای میل، فون نمبر یا لنک نہیں۔", "u.cooldown": "آپ اسے {date} کو دوبارہ بدل سکتے ہیں۔",
+    "u.locked": "یہ یوزر نیم لاک ہے۔", "u.offline": "کنکشن نہیں۔ دوبارہ کوشش کریں۔",
+    "settings.profile": "یوزر نیم", "settings.edit": "تبدیل کریں", "settings.save": "محفوظ کریں", "settings.cancel": "منسوخ",
+    "country.DE": "جرمنی", "country.PK": "پاکستان", "answer.for": "نتائج برائے",
+  },
+  roman_ur: {
+    "welcome.title": "Username chunein", "welcome.sub": "Isay sirf aap aur HowTo team dekh sakti hai.",
+    "welcome.where": "Aap yahan hain", "welcome.whereHint": "Jawab isi mulk se aayenge, aap chahe kisi bhi zubaan mein likhein.",
+    "welcome.go": "Aage", "welcome.shuffle": "Naya suggestion",
+    "u.checking": "Check ho raha hai…", "u.free": "Available", "u.taken": "Yeh naam pehle se liya hua hai. Koi aur try karein.",
+    "u.format": "3–20 huroof: a–z, 0–9, _ ya . — harf se shuru karein.", "u.not_allowed": "Is naam ki ijazat nahi.",
+    "u.looks_like_contact": "Email, phone number ya link nahi.", "u.cooldown": "Aap ise {date} ko dobara badal sakte hain.",
+    "u.locked": "Yeh username lock hai.", "u.offline": "Connection nahi. Dobara koshish karein.",
+    "settings.profile": "Username", "settings.edit": "Badlein", "settings.save": "Save", "settings.cancel": "Cancel",
+    "country.DE": "Germany", "country.PK": "Pakistan", "answer.for": "Nataij:",
+  },
+};
+for (const l of Object.keys(T_EXTRA) as Lang[]) T[l] = { ...T_EXTRA[l], ...T[l] };
+
 export function makeT(lang: Lang, server: Record<string, string> = {}) {
   return (key: string) => server[key] ?? T[lang][key] ?? T.en[key] ?? key;
 }

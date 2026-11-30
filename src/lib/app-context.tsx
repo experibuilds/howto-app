@@ -1,12 +1,15 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getLocales } from "expo-localization";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { useColorScheme } from "react-native";
-import { config as fetchConfig, type AppConfig, type AskResponse, type Lang } from "./api";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import Constants from "expo-constants";
+import { AppState, Platform, useColorScheme } from "react-native";
+import { config as fetchConfig, me as fetchMe, ping, type AppConfig, type AskResponse, type Lang } from "./api";
 import { isRTL, makeT } from "./i18n";
 import { dark, fonts, light, mergePalette, type Palette } from "./theme";
 
-export type Prefs = { lang: Lang; region: "DE" | "PK"; city: string | null };
+export type Region = "DE" | "PK";
+/** regionConfirmed: the user saw and confirmed the country once (B1: never guessed from language). */
+export type Prefs = { lang: Lang; region: Region; city: string | null; regionConfirmed?: boolean };
 export type HistoryItem = { id: string; query: string; at: number; res: AskResponse };
 
 type Ctx = {
@@ -19,6 +22,15 @@ type Ctx = {
   textFont: (weight?: "regular" | "medium" | "semi") => string;
   /** Answers saved on this phone, newest first. Reopening one never calls the engine. */
   history: HistoryItem[];
+  /** Private username (#9); null until picked. */
+  username: string | null;
+  nextUsernameChange: string | null;
+  setUsernameLocal: (u: string | null, nextChange?: string | null) => void;
+  /** First screen still needed: pick a username and confirm the country. */
+  needsWelcome: boolean;
+  /** Country from the phone's region setting only (never from language). */
+  phoneRegion: Region;
+  pingHistoryOpen: () => void;
   addHistory: (query: string, res: AskResponse) => string;
   clearHistory: () => void;
   ready: boolean;
@@ -29,13 +41,20 @@ const KEY = "howto.prefs.v1";
 const HKEY = "howto.history.v1";
 const HMAX = 100;
 
-function guessPrefs(): Prefs {
-  const loc = getLocales()[0];
-  const code = (loc?.languageCode ?? "en") as string;
-  const region = loc?.regionCode === "PK" || code === "ur" ? "PK" : "DE";
-  const lang: Lang = code === "de" ? "de" : code === "ur" ? "ur" : region === "PK" ? "roman_ur" : "en";
-  return { lang, region, city: null };
+/** B1: the country comes only from the phone's region code, never from its language. */
+export function phoneRegionGuess(): Region {
+  return getLocales()[0]?.regionCode === "PK" ? "PK" : "DE";
 }
+
+function guessPrefs(): Prefs {
+  const code = (getLocales()[0]?.languageCode ?? "en") as string;
+  const region = phoneRegionGuess();
+  const lang: Lang = code === "de" ? "de" : code === "ur" ? "ur" : region === "PK" ? "roman_ur" : "en";
+  return { lang, region, city: null, regionConfirmed: false };
+}
+
+const APP_VERSION = Constants.expoConfig?.version ?? "dev";
+const PING_EVERY_MS = 30 * 60 * 1000;
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const scheme = useColorScheme();
@@ -43,6 +62,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [ready, setReady] = useState(false);
+  const [username, setUsername] = useState<string | null>(null);
+  const [nextUsernameChange, setNextChange] = useState<string | null>(null);
+  const lastPing = useRef(0);
 
   useEffect(() => {
     (async () => {
@@ -50,7 +72,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const raw = await AsyncStorage.getItem(KEY);
         if (raw) {
           const saved = JSON.parse(raw);
-          if (saved.prefs) setPrefsState((p) => ({ ...p, ...saved.prefs }));
+          if (saved.prefs) setPrefsState((p) => ({ ...p, regionConfirmed: false, ...saved.prefs }));
+          if (saved.username) setUsername(saved.username);
+          if (saved.nextUsernameChange) setNextChange(saved.nextUsernameChange);
+        }
+        if (!raw || !JSON.parse(raw).username) {
+          // reinstall or older app version: the account may already have a username on the server
+          const m = await Promise.race([fetchMe(), new Promise<null>((r) => setTimeout(() => r(null), 4000))]).catch(() => null);
+          if (m?.username) {
+            setUsername(m.username);
+            setNextChange(m.next_change_at);
+          }
         }
         const h = await AsyncStorage.getItem(HKEY);
         if (h) setHistory(JSON.parse(h));
@@ -65,13 +97,41 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     fetchConfig(prefs.lang).then(setConfig).catch(() => setConfig(null)); // app works with built-in defaults offline
   }, [prefs.lang]);
 
+  const persist = useRef({ prefs, username, nextUsernameChange });
+  persist.current = { prefs, username, nextUsernameChange };
+  const save = useCallback((patch: Partial<typeof persist.current>) => {
+    persist.current = { ...persist.current, ...patch };
+    AsyncStorage.setItem(KEY, JSON.stringify(persist.current)).catch(() => {});
+  }, []);
+
   const setPrefs = useCallback((p: Partial<Prefs>) => {
     setPrefsState((cur) => {
       const next = { ...cur, ...p };
-      AsyncStorage.setItem(KEY, JSON.stringify({ prefs: next })).catch(() => {});
+      save({ prefs: next });
       return next;
     });
-  }, []);
+  }, [save]);
+
+  const setUsernameLocal = useCallback((u: string | null, nextChange: string | null = null) => {
+    setUsername(u);
+    setNextChange(nextChange);
+    save({ username: u, nextUsernameChange: nextChange });
+  }, [save]);
+
+  // #10: tiny "app opened" ping on launch and on return to foreground, at most once per 30 min, no content
+  useEffect(() => {
+    if (!ready) return;
+    const send = () => {
+      if (Date.now() - lastPing.current < PING_EVERY_MS) return;
+      lastPing.current = Date.now();
+      ping("app_open", APP_VERSION, Platform.OS).catch(() => {});
+    };
+    send();
+    const sub = AppState.addEventListener("change", (st) => { if (st === "active") send(); });
+    return () => sub.remove();
+  }, [ready]);
+
+  const pingHistoryOpen = useCallback(() => { ping("history_open", APP_VERSION, Platform.OS).catch(() => {}); }, []);
 
   const addHistory = useCallback((query: string, res: AskResponse) => {
     const id = res.query_id ?? res.request_id ?? String(Date.now());
@@ -94,11 +154,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const urdu = prefs.lang === "ur";
     return {
       prefs, setPrefs, config, c, history, addHistory, clearHistory, ready,
+      username, nextUsernameChange, setUsernameLocal, pingHistoryOpen,
+      needsWelcome: !username || !prefs.regionConfirmed,
+      phoneRegion: phoneRegionGuess(),
       t: makeT(prefs.lang, config?.ui_texts),
       rtl: isRTL(prefs.lang),
       textFont: (w = "regular") => (urdu ? (w === "regular" ? fonts.urdu : fonts.urduBold) : w === "semi" ? fonts.bodySemi : w === "medium" ? fonts.bodyMedium : fonts.body),
     };
-  }, [scheme, config, prefs, setPrefs, history, addHistory, clearHistory, ready]);
+  }, [scheme, config, prefs, setPrefs, history, addHistory, clearHistory, ready, username, nextUsernameChange, setUsernameLocal, pingHistoryOpen]);
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }
