@@ -1,0 +1,191 @@
+import * as Haptics from "expo-haptics";
+import { router, useLocalSearchParams } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FlatList, KeyboardAvoidingView, Platform, TextInput, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AnswerCard } from "@/components/answer-card";
+import { DetailsSheet } from "@/components/details-sheet";
+import { Searching } from "@/components/searching";
+import { Body, Display, Icon, Tap } from "@/components/ui";
+import { ApiError, ask, feedback, type AskResponse, type Option } from "@/lib/api";
+import { useApp } from "@/lib/app-context";
+import { fonts } from "@/lib/theme";
+
+type State =
+  | { kind: "loading" }
+  | { kind: "answer"; res: AskResponse }
+  | { kind: "clarify"; res: AskResponse }
+  | { kind: "empty"; res: AskResponse }
+  | { kind: "error"; message: string; limit: boolean };
+
+export default function Ask() {
+  const { q } = useLocalSearchParams<{ q: string }>();
+  const { c, t, prefs, rtl, setLast, textFont } = useApp();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const [state, setState] = useState<State>({ kind: "loading" });
+  const [index, setIndex] = useState(0);
+  const [details, setDetails] = useState<Option | null>(null);
+  const [clarification, setClarification] = useState("");
+  const [fb, setFb] = useState<"idle" | "better" | "sent">("idle");
+  const [better, setBetter] = useState("");
+  const asked = useRef(false);
+  const cardW = width - 32;
+
+  const run = useCallback(async (extra?: string) => {
+    setState({ kind: "loading" });
+    setIndex(0);
+    setFb("idle");
+    try {
+      const res = await ask({ query: String(q ?? ""), clarification: extra, region: prefs.region, city: prefs.city ?? undefined, lang: prefs.lang });
+      if (res.status === "clarify") setState({ kind: "clarify", res });
+      else if (res.status === "answer" && res.pick) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        setState({ kind: "answer", res });
+        setLast({ query: String(q), title: res.pick.title, score: res.pick.score });
+      } else setState({ kind: "empty", res });
+    } catch (e) {
+      const limit = e instanceof ApiError && e.status === 429;
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      setState({ kind: "error", message: limit ? t("err.limit") : t("err.generic"), limit });
+    }
+  }, [q, prefs, setLast, t]);
+
+  useEffect(() => {
+    if (!asked.current) {
+      asked.current = true;
+      run();
+    }
+  }, [run]);
+
+  const res = state.kind === "answer" ? state.res : null;
+  const options = res ? [res.pick!, ...res.alternatives] : [];
+
+  const open = async (o: Option) => {
+    if (res?.query_id) feedback({ query_id: res.query_id, rank: o.rank, kind: "opened" }).catch(() => {});
+    await WebBrowser.openBrowserAsync(o.url, { toolbarColor: c.ground, controlsColor: c.accent });
+  };
+
+  const sendFeedback = async (kind: "acted" | "know_better") => {
+    if (!res?.query_id) return;
+    const o = options[index];
+    const isUrl = /^https?:\/\/\S+$/i.test(better.trim());
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setFb("sent");
+    feedback({ query_id: res.query_id, rank: o?.rank, kind, ...(kind === "know_better" ? (isUrl ? { better_url: better.trim() } : { note: better.trim().slice(0, 500) }) : {}) }).catch(() => {});
+  };
+
+  const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const i = Math.round(e.nativeEvent.contentOffset.x / cardW);
+    if (i !== index) {
+      setIndex(i);
+      Haptics.selectionAsync();
+    }
+  };
+
+  const row = rtl ? "row-reverse" : "row";
+
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: c.ground }}>
+      <View style={{ flex: 1, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12, paddingHorizontal: 16, gap: 14 }}>
+        <View style={{ flexDirection: row, alignItems: "center", gap: 8 }}>
+          <Tap onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={{ width: 44, alignItems: "center", transform: [{ scaleX: rtl ? -1 : 1 }] }}>
+            <Icon name="back" color={c.text} size={22} />
+          </Tap>
+          <View style={{ flex: 1, height: 48, borderRadius: 24, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, justifyContent: "center", paddingHorizontal: 16 }}>
+            <Body numberOfLines={1} weight="medium">{q}</Body>
+          </View>
+        </View>
+
+        {state.kind === "loading" && <Animated.View entering={FadeIn} style={{ flex: 1, paddingHorizontal: 4 }}><Searching /></Animated.View>}
+
+        {state.kind === "error" && (
+          <Animated.View entering={FadeInDown} style={{ flex: 1, justifyContent: "center", gap: 18, paddingHorizontal: 8 }}>
+            <Display>{state.message}</Display>
+            {!state.limit && (
+              <Tap onPress={() => run()} style={{ alignSelf: rtl ? "flex-end" : "flex-start", height: 48, paddingHorizontal: 22, borderRadius: 24, backgroundColor: c.accent }}>
+                <Body weight="semi" style={{ color: c.onAccent }}>{t("retry")}</Body>
+              </Tap>
+            )}
+          </Animated.View>
+        )}
+
+        {state.kind === "empty" && (
+          <Animated.View entering={FadeInDown} style={{ flex: 1, justifyContent: "center", gap: 12, paddingHorizontal: 8 }}>
+            <Display>{t("err.none")}</Display>
+          </Animated.View>
+        )}
+
+        {state.kind === "clarify" && (
+          <Animated.View entering={FadeInDown} style={{ flex: 1, justifyContent: "center", gap: 18, paddingHorizontal: 8 }}>
+            <Display>{state.res.clarifying_question}</Display>
+            <View style={{ flexDirection: row, alignItems: "center", gap: 10, height: 60, paddingHorizontal: 18, borderRadius: 30, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line }}>
+              <TextInput autoFocus value={clarification} onChangeText={setClarification} onSubmitEditing={() => clarification.trim() && run(clarification.trim())}
+                returnKeyType="send" maxLength={300} accessibilityLabel="Your answer"
+                style={{ flex: 1, fontFamily: textFont("medium"), fontSize: 17, color: c.text, textAlign: rtl ? "right" : "left" }} placeholderTextColor={c.muted} />
+              <Tap onPress={() => clarification.trim() && run(clarification.trim())} accessibilityLabel={t("clarify.send")}
+                style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.accent, alignItems: "center", transform: [{ scaleX: rtl ? -1 : 1 }] }}>
+                <Icon name="arrow" color={c.onAccent} />
+              </Tap>
+            </View>
+          </Animated.View>
+        )}
+
+        {res && (
+          <Animated.View entering={FadeInDown.springify().damping(18)} style={{ flex: 1, gap: 12 }}>
+            <FlatList
+              data={rtl ? [...options].reverse() : options}
+              inverted={false}
+              horizontal
+              pagingEnabled={false}
+              snapToInterval={cardW}
+              decelerationRate="fast"
+              showsHorizontalScrollIndicator={false}
+              onMomentumScrollEnd={onScrollEnd}
+              keyExtractor={(o) => o.url}
+              style={{ flexGrow: 0, marginHorizontal: -4 }}
+              renderItem={({ item }) => (
+                <AnswerCard option={item} median={res.local_median_price} isPick={item.rank === 1} width={cardW + 8 - 8}
+                  onOpen={() => open(item)} onDetails={() => setDetails(item)} />
+              )}
+            />
+
+            {options.length > 1 && (
+              <View style={{ flexDirection: row, justifyContent: "center", alignItems: "center", gap: 8 }}>
+                {options.map((o, i) => (
+                  <View key={o.url} style={{ width: i === index ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === index ? (i === 0 ? c.accent : c.alt) : c.line }} />
+                ))}
+                <Body muted style={{ fontSize: 13, marginHorizontal: 6 }}>{t("answer.swipe")}</Body>
+              </View>
+            )}
+
+            <View style={{ marginTop: "auto" }}>
+              {fb === "idle" && (
+                <View style={{ flexDirection: row, justifyContent: "center", alignItems: "center", gap: 4 }}>
+                  <Body muted style={{ fontSize: 14 }}>{t("feedback.ask")}</Body>
+                  <Tap onPress={() => sendFeedback("acted")} style={{ paddingHorizontal: 10 }}><Body weight="semi" style={{ fontSize: 14 }}>{t("feedback.acted")}</Body></Tap>
+                  <Body muted>·</Body>
+                  <Tap onPress={() => setFb("better")} style={{ paddingHorizontal: 10 }}><Body weight="semi" style={{ fontSize: 14 }}>{t("feedback.better")}</Body></Tap>
+                </View>
+              )}
+              {fb === "better" && (
+                <View style={{ flexDirection: row, alignItems: "center", gap: 10, minHeight: 56, paddingHorizontal: 16, borderRadius: 28, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line }}>
+                  <TextInput autoFocus value={better} onChangeText={setBetter} placeholder={t("feedback.pasteLink")} placeholderTextColor={c.muted} maxLength={500}
+                    autoCapitalize="none" accessibilityLabel={t("feedback.pasteLink")}
+                    style={{ flex: 1, fontFamily: textFont(), fontSize: 15, color: c.text, textAlign: rtl ? "right" : "left" }} />
+                  <Tap onPress={() => better.trim() && sendFeedback("know_better")} style={{ paddingHorizontal: 14, height: 40, borderRadius: 20, backgroundColor: c.accent }}>
+                    <Body weight="semi" style={{ color: c.onAccent, fontFamily: fonts.bodySemi }}>{t("feedback.send")}</Body>
+                  </Tap>
+                </View>
+              )}
+              {fb === "sent" && <Animated.View entering={FadeIn}><Body muted style={{ textAlign: "center" }}>{t("feedback.thanks")}</Body></Animated.View>}
+            </View>
+          </Animated.View>
+        )}
+      </View>
+      <DetailsSheet option={details} compared={res?.compared ?? 0} onClose={() => setDetails(null)} />
+    </KeyboardAvoidingView>
+  );
+}
