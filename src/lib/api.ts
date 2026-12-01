@@ -112,3 +112,9 @@ export function usernameAvailable(name: string) {
 export function ping(kind: "app_open" | "history_open", app_version?: string, platform?: string) {
   return call<{ ok: boolean }>("/v1/me/ping", { method: "POST", body: JSON.stringify({ kind, app_version, platform }) }, 8_000);
 }
+
+// ── optional "add details" step before a search (free, not counted) ──
+export type RefineQuestion = { id: string; question: string; options: string[] };
+export function refine(body: { query: string; region?: string; city?: string; lang?: Lang }) {
+  return call<{ questions: RefineQuestion[] }>("/v1/refine", { method: "POST", body: JSON.stringify(body) }, 12_000);
+}

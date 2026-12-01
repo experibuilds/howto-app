@@ -55,16 +55,19 @@ export default function Settings() {
       <View style={{ gap: 10 }}>
         <Label>{t("settings.profile")}</Label>
         {!editing ? (
+          <>
           <View style={{ flexDirection: row, alignItems: "center", justifyContent: "space-between", gap: 10 }}>
             <Body weight="semi" style={{ fontSize: 18 }}>@{username ?? "—"}</Body>
-            {canChange ? (
+            {canChange && (
               <Tap onPress={() => { setDraft(username ?? ""); setEditing(true); setUErr(null); }} style={{ height: 40, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1, borderColor: c.line }}>
                 <Body weight="medium" style={{ fontSize: 14 }}>{t("settings.edit")}</Body>
               </Tap>
-            ) : (
-              <Body muted style={{ fontSize: 13, flexShrink: 1 }}>{t("u.cooldown").replace("{date}", fmtDate(nextUsernameChange!))}</Body>
             )}
           </View>
+          <Body muted style={{ fontSize: 13 }}>
+            {canChange ? t("u.rules").replace("{days}", "30") : t("u.cooldown").replace("{date}", fmtDate(nextUsernameChange!))}
+          </Body>
+          </>
         ) : (
           <View style={{ gap: 8 }}>
             <View style={{ flexDirection: row, alignItems: "center", gap: 8, height: 52, paddingHorizontal: 16, borderRadius: 26, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface }}>
@@ -74,6 +77,8 @@ export default function Settings() {
                 style={{ flex: 1, fontFamily: textFont("medium"), fontSize: 16, color: c.text, textAlign: "left", writingDirection: "ltr" }} />
               {saving && <ActivityIndicator color={c.accent} />}
             </View>
+            <Body muted style={{ fontSize: 13 }}>{t("u.rules").replace("{days}", "30")}</Body>
+            <Body style={{ fontSize: 13, color: c.accentText }}>{t("u.next").replace("{date}", fmtDate(new Date(Date.now() + 30 * 86400e3).toISOString()))}</Body>
             {uErr && <Body style={{ fontSize: 13, color: c.bad }}>{uErr}</Body>}
             <View style={{ flexDirection: row, gap: 8 }}>
               <Chip label={t("settings.save")} active onPress={saveName} />
@@ -102,6 +107,14 @@ export default function Settings() {
         <Label>{t("settings.lang")}</Label>
         <View style={{ flexDirection: row, flexWrap: "wrap", gap: 8 }}>
           {LANGS.map((l) => <Chip key={l} label={LANG_LABEL[l]} active={prefs.lang === l} onPress={() => setPrefs({ lang: l })} />)}
+        </View>
+      </View>
+
+      <View style={{ gap: 10 }}>
+        <Label>{t("d.always")}</Label>
+        <View style={{ flexDirection: row, gap: 8 }}>
+          <Chip label={t("d.add")} active={prefs.askDetails !== false} onPress={() => setPrefs({ askDetails: true })} />
+          <Chip label={t("d.best")} active={prefs.askDetails === false} onPress={() => setPrefs({ askDetails: false })} />
         </View>
       </View>
 

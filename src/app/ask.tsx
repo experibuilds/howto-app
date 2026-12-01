@@ -2,18 +2,21 @@ import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, TextInput, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, ScrollView, TextInput, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AnswerCard } from "@/components/answer-card";
 import { DetailsSheet } from "@/components/details-sheet";
 import { Searching } from "@/components/searching";
-import { Body, Display, Icon, Tap } from "@/components/ui";
-import { ApiError, ask, feedback, type AskResponse, type Option } from "@/lib/api";
+import { Body, Chip, Display, Icon, Tap } from "@/components/ui";
+import { ApiError, ask, feedback, refine, type AskResponse, type Option, type RefineQuestion } from "@/lib/api";
 import { useApp } from "@/lib/app-context";
 import { fonts } from "@/lib/theme";
 
 type State =
+  | { kind: "choose" }
+  | { kind: "refining" }
+  | { kind: "refine"; questions: RefineQuestion[] }
   | { kind: "loading" }
   | { kind: "answer"; res: AskResponse }
   | { kind: "clarify"; res: AskResponse }
@@ -34,6 +37,7 @@ export default function Ask() {
   const [clarification, setClarification] = useState("");
   const [fb, setFb] = useState<"idle" | "better" | "sent">("idle");
   const [better, setBetter] = useState("");
+  const [picks, setPicks] = useState<Record<string, string>>({});
   const asked = useRef(false);
   const cardW = width - 32;
 
@@ -64,8 +68,25 @@ export default function Ask() {
       setState({ kind: "answer", res: saved.res }); // saved answer: shown from the phone, no engine call
       pingHistoryOpen(); // counts a free reopen for the portal; no content, never an AI request
     }
-    else run();
-  }, [run, saved, pingHistoryOpen]);
+    else if (prefs.askDetails === false) run();
+    else setState({ kind: "choose" }); // optional: best overall, or 1–3 quick questions that fit this request
+  }, [run, saved, pingHistoryOpen, prefs.askDetails]);
+
+  const addDetails = async () => {
+    setState({ kind: "refining" });
+    try {
+      const r = await refine({ query, region: prefs.region, city: prefs.city ?? undefined, lang: prefs.lang });
+      if (r.questions.length) { setPicks({}); setState({ kind: "refine", questions: r.questions }); }
+      else run();
+    } catch {
+      run(); // the optional step never blocks a search
+    }
+  };
+
+  const searchWithDetails = (questions: RefineQuestion[]) => {
+    const parts = questions.filter((qq) => picks[qq.id]).map((qq) => `${qq.question.replace(/[?؟]\s*$/, "")}: ${picks[qq.id]}`);
+    run(parts.length ? parts.join("; ").slice(0, 300) : undefined);
+  };
 
   const res = state.kind === "answer" ? state.res : null;
   const options = res ? [res.pick!, ...res.alternatives] : [];
@@ -95,7 +116,7 @@ export default function Ask() {
   const row = rtl ? "row-reverse" : "row";
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: c.ground }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: c.ground }}>
       <View style={{ flex: 1, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12, paddingHorizontal: 16, gap: 14 }}>
         <View style={{ flexDirection: row, alignItems: "center", gap: 8 }}>
           <Tap onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={{ width: 44, alignItems: "center", transform: [{ scaleX: rtl ? -1 : 1 }] }}>
@@ -111,6 +132,57 @@ export default function Ask() {
             </Tap>
           )}
         </View>
+
+        {state.kind === "choose" && (
+          <Animated.View entering={FadeInDown} style={{ flex: 1, justifyContent: "center", gap: 14, paddingHorizontal: 4 }}>
+            <Display style={{ fontSize: prefs.lang === "ur" ? 26 : 30, lineHeight: prefs.lang === "ur" ? 50 : 34 }}>{t("d.title")}</Display>
+            <Tap onPress={() => run()} accessibilityRole="button"
+              style={{ alignItems: rtl ? "flex-end" : "flex-start", justifyContent: "center", gap: 4, minHeight: 84, paddingHorizontal: 22, borderRadius: 28, backgroundColor: c.accent }}>
+              <Body weight="semi" style={{ fontSize: 18, color: c.onAccent }}>{t("d.best")}</Body>
+              <Body style={{ fontSize: 13, color: c.onAccent, opacity: 0.75 }}>{t("d.bestSub")}</Body>
+            </Tap>
+            <Tap onPress={addDetails} accessibilityRole="button"
+              style={{ alignItems: rtl ? "flex-end" : "flex-start", justifyContent: "center", gap: 4, minHeight: 84, paddingHorizontal: 22, borderRadius: 28, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface }}>
+              <Body weight="semi" style={{ fontSize: 18 }}>{t("d.add")}</Body>
+              <Body muted style={{ fontSize: 13 }}>{t("d.addSub")}</Body>
+            </Tap>
+          </Animated.View>
+        )}
+
+        {state.kind === "refining" && (
+          <Animated.View entering={FadeIn} style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: 12 }}>
+            <ActivityIndicator color={c.accent} />
+            <Body muted>{t("d.loading")}</Body>
+          </Animated.View>
+        )}
+
+        {state.kind === "refine" && (
+          <Animated.View entering={FadeInDown} style={{ flex: 1, gap: 12 }}>
+            <ScrollView contentContainerStyle={{ gap: 22, paddingHorizontal: 4, paddingVertical: 8 }} keyboardShouldPersistTaps="handled">
+              {state.questions.map((qq) => (
+                <View key={qq.id} style={{ gap: 10 }}>
+                  <Body weight="semi" style={{ fontSize: 16 }}>{qq.question}</Body>
+                  <View style={{ flexDirection: row, flexWrap: "wrap", gap: 8 }}>
+                    {qq.options.map((o) => (
+                      <Chip key={o} label={o} active={picks[qq.id] === o}
+                        onPress={() => { Haptics.selectionAsync(); setPicks((p) => ({ ...p, [qq.id]: p[qq.id] === o ? "" : o })); }} />
+                    ))}
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+            <View style={{ flexDirection: row, gap: 10 }}>
+              <Tap onPress={() => searchWithDetails(state.questions)} accessibilityRole="button"
+                style={{ flex: 1, height: 56, borderRadius: 28, backgroundColor: c.accent }}>
+                <Body weight="semi" style={{ fontSize: 17, color: c.onAccent }}>{t("d.search")}</Body>
+              </Tap>
+              <Tap onPress={() => run()} accessibilityRole="button"
+                style={{ height: 56, paddingHorizontal: 22, borderRadius: 28, borderWidth: 1, borderColor: c.line }}>
+                <Body weight="medium">{t("d.skip")}</Body>
+              </Tap>
+            </View>
+          </Animated.View>
+        )}
 
         {state.kind === "loading" && <Animated.View entering={FadeIn} style={{ flex: 1, paddingHorizontal: 4 }}><Searching /></Animated.View>}
 

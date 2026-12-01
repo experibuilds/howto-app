@@ -118,6 +118,11 @@ const T: Record<Lang, Record<string, string>> = {
 // Phase 1 (2026-12): username + country confirm
 const T_EXTRA: Record<Lang, Record<string, string>> = {
   en: {
+    "d.title": "How should we search?", "d.best": "Best overall", "d.bestSub": "Let HowTo decide everything",
+    "d.add": "Add details", "d.addSub": "Answer 1–3 quick taps for a closer match", "d.loading": "Finding the right questions…",
+    "d.search": "Search", "d.skip": "Skip", "d.none": "No extra details needed for this one.", "d.always": "Ask me before each search",
+    "u.rules": "3–20 letters, numbers, _ or . · You can change it once every {days} days.", "u.next": "Next change possible on {date}.",
+    "u.edit": "Change username",
     "welcome.title": "Pick a username", "welcome.sub": "Only you and the HowTo team see it.",
     "welcome.where": "You’re in", "welcome.whereHint": "Answers come from this country, whatever language you write in.",
     "welcome.go": "Continue", "welcome.shuffle": "New suggestion",
@@ -129,6 +134,11 @@ const T_EXTRA: Record<Lang, Record<string, string>> = {
     "country.DE": "Germany", "country.PK": "Pakistan", "answer.for": "Results for",
   },
   de: {
+    "d.title": "Wie sollen wir suchen?", "d.best": "Insgesamt bestes", "d.bestSub": "HowTo entscheidet alles",
+    "d.add": "Details angeben", "d.addSub": "1–3 schnelle Fragen für ein genaueres Ergebnis", "d.loading": "Passende Fragen werden gesucht…",
+    "d.search": "Suchen", "d.skip": "Überspringen", "d.none": "Hier sind keine Details nötig.", "d.always": "Vor jeder Suche fragen",
+    "u.rules": "3–20 Buchstaben, Zahlen, _ oder . · Änderbar einmal alle {days} Tage.", "u.next": "Nächste Änderung am {date} möglich.",
+    "u.edit": "Nutzernamen ändern",
     "welcome.title": "Wähle einen Nutzernamen", "welcome.sub": "Nur du und das HowTo-Team sehen ihn.",
     "welcome.where": "Du bist in", "welcome.whereHint": "Antworten kommen aus diesem Land, egal in welcher Sprache du schreibst.",
     "welcome.go": "Weiter", "welcome.shuffle": "Neuer Vorschlag",
@@ -140,6 +150,11 @@ const T_EXTRA: Record<Lang, Record<string, string>> = {
     "country.DE": "Deutschland", "country.PK": "Pakistan", "answer.for": "Ergebnisse für",
   },
   ur: {
+    "d.title": "تلاش کیسے کریں؟", "d.best": "مجموعی طور پر بہترین", "d.bestSub": "سب کچھ HowTo طے کرے",
+    "d.add": "تفصیل شامل کریں", "d.addSub": "بہتر نتیجے کے لیے 1 سے 3 فوری سوال", "d.loading": "مناسب سوال تلاش ہو رہے ہیں…",
+    "d.search": "تلاش کریں", "d.skip": "چھوڑیں", "d.none": "اس کے لیے مزید تفصیل کی ضرورت نہیں۔", "d.always": "ہر تلاش سے پہلے پوچھیں",
+    "u.rules": "3 سے 20 حروف، نمبر، _ یا . · ہر {days} دن میں ایک بار بدل سکتے ہیں۔", "u.next": "اگلی تبدیلی {date} کو ممکن ہے۔",
+    "u.edit": "یوزر نیم بدلیں",
     "welcome.title": "یوزر نیم چنیں", "welcome.sub": "اسے صرف آپ اور HowTo ٹیم دیکھ سکتی ہے۔",
     "welcome.where": "آپ یہاں ہیں", "welcome.whereHint": "جوابات اسی ملک سے آئیں گے، آپ چاہے کسی بھی زبان میں لکھیں۔",
     "welcome.go": "آگے", "welcome.shuffle": "نئی تجویز",
@@ -151,6 +166,11 @@ const T_EXTRA: Record<Lang, Record<string, string>> = {
     "country.DE": "جرمنی", "country.PK": "پاکستان", "answer.for": "نتائج برائے",
   },
   roman_ur: {
+    "d.title": "Kaise dhoondein?", "d.best": "Overall behtareen", "d.bestSub": "Sab kuch HowTo khud tay kare",
+    "d.add": "Tafseel shamil karein", "d.addSub": "Behtar nateeje ke liye 1–3 jaldi sawal", "d.loading": "Sahi sawal dhoonde ja rahe hain…",
+    "d.search": "Dhoondein", "d.skip": "Chhorein", "d.none": "Is ke liye mazeed tafseel ki zaroorat nahi.", "d.always": "Har search se pehle poochein",
+    "u.rules": "3–20 huroof, number, _ ya . · Har {days} din mein ek baar badal sakte hain.", "u.next": "Agli tabdeeli {date} ko mumkin hai.",
+    "u.edit": "Username badlein",
     "welcome.title": "Username chunein", "welcome.sub": "Isay sirf aap aur HowTo team dekh sakti hai.",
     "welcome.where": "Aap yahan hain", "welcome.whereHint": "Jawab isi mulk se aayenge, aap chahe kisi bhi zubaan mein likhein.",
     "welcome.go": "Aage", "welcome.shuffle": "Naya suggestion",

@@ -1,6 +1,6 @@
 import { Redirect, router } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HistoryRow } from "@/components/history-row";
@@ -29,7 +29,7 @@ const DE_OVERRIDES: Record<string, Record<string, string>> = {
 const FEATURED = ["buy_used", "buy_new", "sell", "rent", "government", "start_business", "hire_service", "legal"];
 
 export default function Home() {
-  const { c, t, prefs, config, history, rtl, textFont, needsWelcome } = useApp();
+  const { c, t, prefs, config, history, rtl, textFont, needsWelcome, username } = useApp();
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState("");
   const intents = config?.intents ?? [];
@@ -51,7 +51,7 @@ export default function Home() {
   const split = Math.max(1, titleParts.length - 3);
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: c.ground }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: c.ground }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 20, paddingHorizontal: 20, gap: 22 }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: rtl ? "row-reverse" : "row", justifyContent: "space-between", alignItems: "center" }}>
           <Tap onPress={() => router.push("/settings")} accessibilityRole="button" accessibilityLabel={`${t("settings.region")}: ${t(`country.${prefs.region}`)}`}
@@ -60,9 +60,10 @@ export default function Home() {
             <Text style={{ fontFamily: textFont("medium"), fontSize: 14, color: c.text }}>{t(`country.${prefs.region}`)}{prefs.city ? ` · ${prefs.city}` : ""}</Text>
             <Text style={{ color: c.muted, fontSize: 12 }}>▾</Text>
           </Tap>
-          <Tap onPress={() => router.push("/settings")} accessibilityRole="button" accessibilityLabel="Settings"
-            style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: "center" }}>
-            <Text style={{ fontFamily: fonts.monoSemi, fontSize: 12, color: c.text }}>{LANG_LABEL[prefs.lang].slice(0, 2).toUpperCase()}</Text>
+          <Tap onPress={() => router.push("/settings")} accessibilityRole="button" accessibilityLabel={`Settings, @${username ?? ""}`}
+            style={{ flexDirection: rtl ? "row-reverse" : "row", alignItems: "center", gap: 8, height: 44, paddingHorizontal: 14, maxWidth: 190, borderRadius: 22, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface }}>
+            {username ? <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: textFont("medium"), fontSize: 14, color: c.text }}>@{username}</Text> : null}
+            <Text style={{ fontFamily: fonts.monoSemi, fontSize: 12, color: c.muted }}>{LANG_LABEL[prefs.lang].slice(0, 2).toUpperCase()}</Text>
           </Tap>
         </View>
 

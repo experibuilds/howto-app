@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { getLocales } from "expo-localization";
+import { getCalendars, getLocales } from "expo-localization";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Constants from "expo-constants";
 import { AppState, Platform, useColorScheme } from "react-native";
@@ -9,7 +9,8 @@ import { dark, fonts, light, mergePalette, type Palette } from "./theme";
 
 export type Region = "DE" | "PK";
 /** regionConfirmed: the user saw and confirmed the country once (B1: never guessed from language). */
-export type Prefs = { lang: Lang; region: Region; city: string | null; regionConfirmed?: boolean };
+/** askDetails: before a search, offer "best overall" or quick questions (default on). */
+export type Prefs = { lang: Lang; region: Region; city: string | null; regionConfirmed?: boolean; askDetails?: boolean };
 export type HistoryItem = { id: string; query: string; at: number; res: AskResponse };
 
 type Ctx = {
@@ -41,8 +42,11 @@ const KEY = "howto.prefs.v1";
 const HKEY = "howto.history.v1";
 const HMAX = 100;
 
-/** B1: the country comes only from the phone's region code, never from its language. */
+/** B1: never from language. Time zone first (it follows where the phone actually is), then the region setting. */
 export function phoneRegionGuess(): Region {
+  const tz = getCalendars()[0]?.timeZone ?? "";
+  if (tz === "Asia/Karachi") return "PK";
+  if (tz.startsWith("Europe/")) return "DE";
   return getLocales()[0]?.regionCode === "PK" ? "PK" : "DE";
 }
 
@@ -93,9 +97,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
+  // texts for the current language only: a slower reply for an earlier language must never win (mixed-language bug)
   useEffect(() => {
-    fetchConfig(prefs.lang).then(setConfig).catch(() => setConfig(null)); // app works with built-in defaults offline
-  }, [prefs.lang]);
+    if (!ready) return;
+    let live = true;
+    fetchConfig(prefs.lang).then((cfg) => { if (live) setConfig(cfg); }).catch(() => { if (live) setConfig(null); });
+    return () => { live = false; };
+  }, [prefs.lang, ready]);
 
   const persist = useRef({ prefs, username, nextUsernameChange });
   persist.current = { prefs, username, nextUsernameChange };

@@ -1,13 +1,15 @@
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, ScrollView, Text, TextInput, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Body, Chip, Display, Icon, Label, Mark, Tap } from "@/components/ui";
 import { ApiError, setUsername, usernameAvailable, type UsernameError } from "@/lib/api";
 import { useApp, type Region } from "@/lib/app-context";
 import { localProblem, suggestUsername } from "@/lib/username";
+
+const USERNAME_DAYS = 30; // portal setting username_change_days; shown as a hint only, the server enforces it
 
 type Check = { state: "idle" | "checking" | "free" | "bad"; reason?: UsernameError | "offline" };
 
@@ -71,7 +73,7 @@ export default function Welcome() {
   const hintColor = check.state === "free" ? c.accentText : check.state === "bad" ? c.bad : c.muted;
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: c.ground }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: c.ground }}>
       <ScrollView keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 28, paddingBottom: insets.bottom + 20, paddingHorizontal: 20, gap: 28, justifyContent: "center" }}>
         <Animated.View entering={FadeInDown.duration(420)} style={{ gap: 12 }}>
@@ -80,6 +82,7 @@ export default function Welcome() {
             {t("welcome.title")}
           </Display>
           <Body muted>{t("welcome.sub")}</Body>
+          <Body muted style={{ fontSize: 13 }}>{t("u.rules").replace("{days}", String(USERNAME_DAYS))}</Body>
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(80).duration(420)} style={{ gap: 8 }}>
